@@ -23,10 +23,11 @@ var layer=null;
 function applyBg(){if(layer)layer.style.opacity=String(S.bg);}
 var musicEl=document.getElementById('musicvol');
 function applyMusic(){
-  if(!musicEl)return;
-  musicEl.value=String(S.music);
-  var ev;try{ev=new Event('input',{bubbles:true});}catch(e){ev=document.createEvent('Event');ev.initEvent('input',true,true);}
-  musicEl.dispatchEvent(ev);
+  if(musicEl){
+    musicEl.value=String(S.music);
+    var ev;try{ev=new Event('input',{bubbles:true});}catch(e){ev=document.createEvent('Event');ev.initEvent('input',true,true);}
+    musicEl.dispatchEvent(ev);
+  }else if(window.MUSIC)window.MUSIC.setVol(S.music);
 }
 var rows=[];
 function el(tag,css,text){var e=document.createElement(tag);if(css)e.style.cssText=css;if(text)e.textContent=text;return e;}
@@ -60,7 +61,8 @@ function build(){
   box.id='settingspanel';
   title=el('summary','cursor:pointer;font-weight:bold');box.appendChild(title);
   addRow(box,'bg');
-  if(musicEl){addRow(box,'music');musicEl.style.display='none';}
+  addRow(box,'music');
+  if(musicEl)musicEl.style.display='none';
   addRow(box,'sfx');
   var anchor=document.getElementById('sfxpanel')||document.getElementById('guide');
   if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(box,anchor);else document.body.appendChild(box);
