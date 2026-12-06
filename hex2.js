@@ -15,7 +15,8 @@ const PW=(function(){
   const cfg={c:[],sj:false};
   try{const o=JSON.parse(localStorage.getItem('hexPawns'));if(o){cfg.c=Array.isArray(o.c)?o.c:[];cfg.sj=!!o.sj;}}catch(e){}
   const save=()=>{try{localStorage.setItem('hexPawns',JSON.stringify(cfg));}catch(e){}};
-  const clampN=v=>Math.max(1,Math.min(5,Math.round(+v)||1));
+  const maxP=()=>mMax(+$('hplayers').value);
+  const clampN=v=>Math.max(1,Math.min(maxP(),Math.round(+v)||1));
   const cnt=i=>clampN(cfg.c[i]||1);
   const panel=document.createElement('details');
   panel.id='pwpanel';
@@ -24,16 +25,19 @@ const PW=(function(){
   panel.innerHTML='<summary style="cursor:pointer;font-weight:bold">每位玩家的棋子數 Pawns per player</summary><div id="pwRows"></div><div id="pwGrp"></div>';
   const anchor=$('guide');
   if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(panel,anchor);else document.body.appendChild(panel);
-  $('pwGrp').innerHTML='<input id="pwNum" type="number" min="1" max="5" value="1" style="width:48px"> <select id="pwWho"><option value="all">所有玩家</option><option value="human">所有真人</option><option value="ai">所有電腦</option></select> <button id="pwApply">套用</button> <button id="pwReset">全部恢復預設</button> <button id="pwNew">開始新的一局</button><br><label><input type="checkbox" id="pwSj"> 自己的棋子可跳過 (不勾選則自己的棋子擋路)</label><div style="font-size:12px;opacity:.7">每人 1 到 5 顆，新的一局開始時才生效。</div>';
+  $('pwGrp').innerHTML='<input id="pwNum" type="number" min="1" max="5" value="1" style="width:48px"> <select id="pwWho"><option value="all">所有玩家</option><option value="human">所有真人</option><option value="ai">所有電腦</option></select> <button id="pwApply">套用</button> <button id="pwReset">全部恢復預設</button> <button id="pwNew">開始新的一局</button><br><label><input type="checkbox" id="pwSj"> 自己的棋子可跳過 (不勾選則自己的棋子擋路)</label><div id="pwHint" style="font-size:12px;opacity:.7"></div>';
   function build(){
-    const n=+$('hplayers').value,rows=$('pwRows');
+    const n=+$('hplayers').value,mx=maxP(),rows=$('pwRows');
     rows.innerHTML='';
+    $('pwNum').max=mx;
+    if(+$('pwNum').value>mx)$('pwNum').value=mx;
+    $('pwHint').textContent='每人 1 到 '+mx+' 顆，新的一局開始時才生效。'+(n===4?' (4 人局相鄰兩邊共用角落格，上限比其他人數少 1 顆)':'');
     for(let i=0;i<n;i++){
       const d=document.createElement('label');
       d.style.cssText='display:inline-block;margin:4px 10px 4px 0;color:'+COLS[i];
       d.textContent='P'+(i+1)+(isHuman(i)?' 真人 ':' 電腦 ');
       const inp=document.createElement('input');
-      inp.type='number';inp.min=1;inp.max=5;inp.style.width='48px';inp.value=cnt(i);
+      inp.type='number';inp.min=1;inp.max=mx;inp.style.width='48px';inp.value=cnt(i);
       inp.onchange=()=>{cfg.c[i]=clampN(inp.value);inp.value=cfg.c[i];save();};
       d.appendChild(inp);rows.appendChild(d);
     }
