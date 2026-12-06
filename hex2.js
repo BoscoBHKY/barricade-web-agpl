@@ -6,47 +6,51 @@ const COLS=['#4aa3ff','#ff6b6b','#5fd38d','#ffcf4a'];
 const NAMES=['Blue 藍','Red 紅','Green 綠','Yellow 黃'];
 const px=(q,r)=>[CX+SZ*SQ*(q+r/2),CY+SZ*1.5*r];
 const statusEl=$('hstatus'),infoEl=$('hinfo'),noteEl=$('hnote');
-let S=mNew(2,[1,1],false),over=false,busy=false,hover=null,tok=0,raf=0,sel=-1;
+let S=mNew(2,[1,1],false),over=false,busy=false,hover=null,tok=0,raf=0,pwSel=-1;
 let hotseat=false,aiLevel=2;
 const isHuman=i=>hotseat||i===0;
 
-/* ---------- settings ---------- */
-let cfg={c:[],sj:false};
-try{const o=JSON.parse(localStorage.getItem('hexPawns'));if(o){cfg.c=Array.isArray(o.c)?o.c:[];cfg.sj=!!o.sj;}}catch(e){}
-const saveCfg=()=>{try{localStorage.setItem('hexPawns',JSON.stringify(cfg));}catch(e){}};
-const clampN=v=>Math.max(1,Math.min(5,Math.round(+v)||1));
-const cnt=i=>clampN(cfg.c[i]||1);
-const panel=document.createElement('details');
-panel.open=true;
-panel.style.cssText='margin:10px 0;padding:8px;border:1px solid #555;border-radius:8px';
-panel.innerHTML='<summary>每位玩家的棋子數 Pawns per player</summary><div id="pwRows"></div><div id="pwGrp"></div>';
-const anchor=$('guide');
-if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(panel,anchor);else cv.parentNode.appendChild(panel);
-$('pwGrp').innerHTML='<input id="pwNum" type="number" min="1" max="5" value="1" style="width:48px"> <select id="pwWho"><option value="all">所有玩家</option><option value="human">所有真人</option><option value="ai">所有電腦</option></select> <button id="pwApply">套用</button> <button id="pwReset">全部恢復預設</button> <button id="pwNew">開始新的一局</button><br><label><input type="checkbox" id="pwSj"> 自己的棋子可跳過 (不勾選則自己的棋子擋路)</label><div style="font-size:12px;opacity:.7">每人 1 到 5 顆，新的一局開始時才生效。</div>';
-function buildPanel(){
-  const n=+$('hplayers').value,rows=$('pwRows');
-  rows.innerHTML='';
-  for(let i=0;i<n;i++){
-    const d=document.createElement('label');
-    d.style.cssText='display:inline-block;margin:4px 10px 4px 0;color:'+COLS[i];
-    d.textContent='P'+(i+1)+(isHuman(i)?' 真人 ':' 電腦 ');
-    const inp=document.createElement('input');
-    inp.type='number';inp.min=1;inp.max=5;inp.style.width='48px';inp.value=cnt(i);
-    inp.onchange=()=>{cfg.c[i]=clampN(inp.value);inp.value=cfg.c[i];saveCfg();};
-    d.appendChild(inp);rows.appendChild(d);
+/* ---------- settings (kept in a closure to avoid name clashes) ---------- */
+const PW=(function(){
+  const cfg={c:[],sj:false};
+  try{const o=JSON.parse(localStorage.getItem('hexPawns'));if(o){cfg.c=Array.isArray(o.c)?o.c:[];cfg.sj=!!o.sj;}}catch(e){}
+  const save=()=>{try{localStorage.setItem('hexPawns',JSON.stringify(cfg));}catch(e){}};
+  const clampN=v=>Math.max(1,Math.min(5,Math.round(+v)||1));
+  const cnt=i=>clampN(cfg.c[i]||1);
+  const panel=document.createElement('details');
+  panel.id='pwpanel';
+  panel.open=true;
+  panel.style.cssText='max-width:560px;margin:10px auto;text-align:left;background:rgba(0,0,0,.25);padding:8px 12px;border-radius:8px';
+  panel.innerHTML='<summary style="cursor:pointer;font-weight:bold">每位玩家的棋子數 Pawns per player</summary><div id="pwRows"></div><div id="pwGrp"></div>';
+  const anchor=$('guide');
+  if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(panel,anchor);else document.body.appendChild(panel);
+  $('pwGrp').innerHTML='<input id="pwNum" type="number" min="1" max="5" value="1" style="width:48px"> <select id="pwWho"><option value="all">所有玩家</option><option value="human">所有真人</option><option value="ai">所有電腦</option></select> <button id="pwApply">套用</button> <button id="pwReset">全部恢復預設</button> <button id="pwNew">開始新的一局</button><br><label><input type="checkbox" id="pwSj"> 自己的棋子可跳過 (不勾選則自己的棋子擋路)</label><div style="font-size:12px;opacity:.7">每人 1 到 5 顆，新的一局開始時才生效。</div>';
+  function build(){
+    const n=+$('hplayers').value,rows=$('pwRows');
+    rows.innerHTML='';
+    for(let i=0;i<n;i++){
+      const d=document.createElement('label');
+      d.style.cssText='display:inline-block;margin:4px 10px 4px 0;color:'+COLS[i];
+      d.textContent='P'+(i+1)+(isHuman(i)?' 真人 ':' 電腦 ');
+      const inp=document.createElement('input');
+      inp.type='number';inp.min=1;inp.max=5;inp.style.width='48px';inp.value=cnt(i);
+      inp.onchange=()=>{cfg.c[i]=clampN(inp.value);inp.value=cfg.c[i];save();};
+      d.appendChild(inp);rows.appendChild(d);
+    }
   }
-}
-$('pwSj').checked=cfg.sj;
-$('pwSj').onchange=()=>{cfg.sj=$('pwSj').checked;saveCfg();};
-$('pwApply').onclick=()=>{
-  const v=clampN($('pwNum').value),who=$('pwWho').value,n=+$('hplayers').value;
-  for(let i=0;i<n;i++){
-    if(who==='all'||(who==='human'&&isHuman(i))||(who==='ai'&&!isHuman(i)))cfg.c[i]=v;
-  }
-  saveCfg();buildPanel();
-};
-$('pwReset').onclick=()=>{cfg.c=[];cfg.sj=false;$('pwSj').checked=false;saveCfg();buildPanel();};
-$('pwNew').onclick=()=>newGame();
+  $('pwSj').checked=cfg.sj;
+  $('pwSj').onchange=()=>{cfg.sj=$('pwSj').checked;save();};
+  $('pwApply').onclick=()=>{
+    const v=clampN($('pwNum').value),who=$('pwWho').value,n=+$('hplayers').value;
+    for(let i=0;i<n;i++){
+      if(who==='all'||(who==='human'&&isHuman(i))||(who==='ai'&&!isHuman(i)))cfg.c[i]=v;
+    }
+    save();build();
+  };
+  $('pwReset').onclick=()=>{cfg.c=[];cfg.sj=false;$('pwSj').checked=false;save();build();};
+  $('pwNew').onclick=()=>newGame();
+  return {cnt,build,sj:()=>cfg.sj};
+})();
 
 /* ---------- sound ---------- */
 let actx=null,muted=false;
@@ -125,14 +129,14 @@ function drawEdges(edges,col,w){
   for(const e of edges){const [x1,y1,x2,y2]=edgeSeg(e);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
   ctx.restore();
 }
-function getSel(){
+function pwGetSel(){
   const p=S.p[S.turn];
   if(p.pw.length===1)return 0;
-  return sel>=0&&sel<p.pw.length?sel:-1;
+  return pwSel>=0&&pwSel<p.pw.length?pwSel:-1;
 }
 function draw(){
   ctx.clearRect(0,0,cv.width,cv.height);
-  const humanTurn=!over&&!busy&&isHuman(S.turn),gs=humanTurn?getSel():-1;
+  const humanTurn=!over&&!busy&&isHuman(S.turn),gs=humanTurn?pwGetSel():-1;
   const legal=gs>=0?new Set(mMoves(S,S.turn,gs).map(c=>ck(c[0],c[1]))):new Set();
   for(const [q,r] of HCELLS){
     const [x,y]=px(q,r);
@@ -170,13 +174,13 @@ function newGame(){
   const n=+$('hplayers').value;
   hotseat=$('hmode').value==='hot';
   aiLevel=+$('hlevel').value;
-  S=mNew(n,Array.from({length:n},(_,i)=>cnt(i)),cfg.sj);
-  over=false;busy=false;hover=null;sel=-1;
+  S=mNew(n,Array.from({length:n},(_,i)=>PW.cnt(i)),PW.sj());
+  over=false;busy=false;hover=null;pwSel=-1;
   note(hotseat?'Hot-seat: everyone plays on this device 同一部裝置輪流':'You are Player 1 (blue). Click a pawn, then a green cell 你是 1 號(藍),先點棋再點綠格');
-  buildPanel();kick();maybeAI();
+  PW.build();kick();maybeAI();
 }
 function afterMove(passes){
-  sel=-1;
+  pwSel=-1;
   over=mWinner(S)!==-1;
   kick();
   if(over){setTimeout(()=>sfx('win'),250);return;}
@@ -210,8 +214,8 @@ cv.addEventListener('click',e=>{
   if(!a)return;
   if(a.t==='m'){
     const k=S.p[S.turn].pw.findIndex(q=>q.q===a.q&&q.r===a.r);
-    if(k>=0){sel=k;sfx('move');kick();return;}
-    const gs=getSel();
+    if(k>=0){pwSel=k;sfx('move');kick();return;}
+    const gs=pwGetSel();
     if(gs<0||!mMoves(S,S.turn,gs).some(c=>c[0]===a.q&&c[1]===a.r)){sfx('bad');return;}
     S=mApply(S,{t:'m',pi:gs,q:a.q,r:a.r});sfx('move');
   }else{
