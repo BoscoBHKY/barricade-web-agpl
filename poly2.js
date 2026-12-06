@@ -1,4 +1,4 @@
-/* Polygon Barricade UI, multi-pawn (uses polyengine.js + polyengine2.js) */
+/* Polygon Barricade UI, multi-pawn (uses polyengine.js + polyengine2.js + polypenta.js) */
 const $=id=>document.getElementById(id);
 const cv=$('pboard'),ctx=cv.getContext('2d');
 const COLS=['#4aa3ff','#ff6b6b','#5fd38d','#ffcf4a','#c58bff','#ff9ad5'];
@@ -7,7 +7,8 @@ const statusEl=$('pstatus'),infoEl=$('pinfo'),noteEl=$('pnote');
 let G=null,S=null,SZ=32,OX=280,OY=260;
 let over=false,busy=false,hover=null,tok=0,raf=0,fx=[],humans=1,aiLevel=2,pawnPx=new Map(),lastFin=0,pwSel=-1;
 const isHuman=i=>i<humans;
-const px=(q,r)=>{const p=pxu(q,r);return [OX+SZ*p[0],OY+SZ*p[1]];};
+const nodeXY=(q,r)=>(G&&G.xy)?G.xy[q]:pxu(q,r);
+const px=(q,r)=>{const p=nodeXY(q,r);return [OX+SZ*p[0],OY+SZ*p[1]];};
 const tag=i=>'P'+(i+1)+' ('+NAMES[i]+(isHuman(i)?', human':', bot')+')';
 
 /* ---------- pawn settings (closure, avoids name clashes) ---------- */
@@ -15,7 +16,7 @@ const PW=(function(){
   const cfg={c:[],sj:false},cache={};
   try{const o=JSON.parse(localStorage.getItem('polyPawns'));if(o){cfg.c=Array.isArray(o.c)?o.c:[];cfg.sj=!!o.sj;}}catch(e){}
   const save=()=>{try{localStorage.setItem('polyPawns',JSON.stringify(cfg));}catch(e){}};
-  const maxFor=n=>cache[n]||(cache[n]=makePolyM(n).maxPawns);
+  const maxFor=n=>cache[n]||(cache[n]=makeBoard(n).maxPawns);
   const maxP=()=>maxFor(+$('pplayers').value);
   const clampN=v=>Math.max(1,Math.min(maxP(),Math.round(+v)||1));
   const cnt=i=>clampN(cfg.c[i]||1);
@@ -88,9 +89,9 @@ muteLabel();
 
 /* ---------- geometry ---------- */
 function setupBoard(n){
-  G=makePolyM(n);
+  G=makeBoard(n);
   let minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;
-  for(const [q,r] of G.cells){const p=pxu(q,r);minx=Math.min(minx,p[0]);maxx=Math.max(maxx,p[0]);miny=Math.min(miny,p[1]);maxy=Math.max(maxy,p[1]);}
+  for(const [q,r] of G.cells){const p=nodeXY(q,r);minx=Math.min(minx,p[0]);maxx=Math.max(maxx,p[0]);miny=Math.min(miny,p[1]);maxy=Math.max(maxy,p[1]);}
   SZ=Math.min(32,520/(maxx-minx+2),480/(maxy-miny+2));
   OX=280-SZ*(minx+maxx)/2;OY=260-SZ*(miny+maxy)/2;
 }
@@ -101,8 +102,9 @@ function edgeSeg(e){
   const nx=-dy/L,ny=dx/L;
   return [mx+nx*SZ/2,my+ny*SZ/2,mx-nx*SZ/2,my-ny*SZ/2];
 }
-function hexPath(x,y,s){
+function cellPath(x,y,s){
   ctx.beginPath();
+  if(G&&G.round){ctx.arc(x,y,SZ*0.62,0,7);return;}
   for(let k=0;k<6;k++){
     const a=Math.PI/180*(60*k-30);
     const X=x+s*Math.cos(a),Y=y+s*Math.sin(a);
@@ -156,14 +158,23 @@ function pwGetSel(){
 function draw(){
   const now=performance.now();
   ctx.clearRect(0,0,cv.width,cv.height);
+  if(G.round){
+    ctx.save();ctx.strokeStyle='#9aa0b4';ctx.lineWidth=3;ctx.lineCap='round';
+    for(const e of G.edgeTri.keys()){
+      const [a,b]=e.split('|').map(s=>s.split(',').map(Number));
+      const A=px(a[0],a[1]),B=px(b[0],b[1]);
+      ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();
+    }
+    ctx.restore();
+  }
   const humanTurn=!over&&!busy&&isHuman(S.turn),gs=humanTurn?pwGetSel():-1;
   const legal=gs>=0?new Set(G.moves(S,S.turn,gs).map(c=>pck(c[0],c[1]))):new Set();
   for(const [q,r] of G.cells){
     const [x,y]=px(q,r);
-    hexPath(x,y,SZ-1);ctx.fillStyle='rgba(68,68,79,.9)';ctx.fill();
-    G.goals.forEach((g,i)=>{if(!S.p[i].done&&g.has(pck(q,r))){hexPath(x,y,SZ-1);ctx.fillStyle=COLS[i]+'33';ctx.fill();}});
-    if(legal.has(pck(q,r))){hexPath(x,y,SZ-1);ctx.fillStyle='rgba(120,255,160,'+(0.35+0.15*Math.sin(now/200))+')';ctx.fill();}
-    hexPath(x,y,SZ-1);ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=1;ctx.stroke();
+    cellPath(x,y,SZ-1);ctx.fillStyle='rgba(68,68,79,.9)';ctx.fill();
+    G.goals.forEach((g,i)=>{if(!S.p[i].done&&g.has(pck(q,r))){cellPath(x,y,SZ-1);ctx.fillStyle=COLS[i]+'33';ctx.fill();}});
+    if(legal.has(pck(q,r))){cellPath(x,y,SZ-1);ctx.fillStyle='rgba(120,255,160,'+(0.35+0.15*Math.sin(now/200))+')';ctx.fill();}
+    cellPath(x,y,SZ-1);ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=1;ctx.stroke();
   }
   for(const w of S.walls)drawEdges(G.tri[w.ti].edges.filter((e,i)=>i!==w.skip),'#e8b04a',Math.max(4,SZ/5));
   if(hover&&hover.t==='w'&&humanTurn&&S.p[S.turn].w>0){

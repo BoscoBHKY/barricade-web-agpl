@@ -32,11 +32,13 @@
 <li data-i18n="h3">Jump over an adjacent pawn in a straight line; if blocked, step to a side cell next to it.</li>
 <li data-i18n="p8">Walls each: 7 (triangle), 5 (rhombus), 4 (pentagon), 3 (hexagon).</li>
 <li data-i18n="p9">The pentagon is irregular on this lattice, so its goal zones are sized to make start distances nearly equal. Bots use a simple 1-ply heuristic.</li>
+<li>Pentagon update 五邊形更新: the pentagon is now a regular board of 76 circles (5 rings around a centre point; the centre has 5 neighbours, the other points have 6 or fewer). Each side has 6 circles and pawns start on the 4 inner ones. The goal is the opposite corner and its 3 neighbours. 五邊形改為 76 個圓點組成的正五邊形，起點在自己那一邊中間的 4 格，目標是對面的角落與其相鄰 3 點 (取代上面關於不規則五邊形的說明)。</li>
 </ul>
 </details>
 <script src="i18n.js"></script>
 <script src="polyengine.js"></script>
 <script src="polyengine2.js"></script>
+<script src="polypenta.js"></script>
 <script src="walls-load.js"></script>
 <script src="poly2.js"></script>
 <script src="sfx.js"></script>
