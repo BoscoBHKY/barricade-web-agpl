@@ -1,10 +1,14 @@
-/* Auto hint: keep hints on every turn instead of pressing Hint each time (AI mode only). Loads after game.js. */
+/* Auto hint + hint colours (AI mode only). Loads after game.js. */
 (function(){
   'use strict';
   var KEY='autoHint',on=false;
   try{on=localStorage.getItem(KEY)==='1';}catch(e){}
   var btn=document.getElementById('hintbtn');
   if(!btn||typeof requestHint!=='function'||typeof doAction!=='function'||typeof resetGame!=='function')return;
+  if(typeof drawWall==='function'){
+    var baseWall=drawWall;
+    drawWall=function(w,col,k){baseWall(w,col==='rgba(255,213,74,.9)'?'rgba(60,255,110,.95)':col,k);};
+  }
   var lab=document.createElement('label');
   var cb=document.createElement('input');
   cb.type='checkbox';cb.id='autohint';cb.checked=on;
