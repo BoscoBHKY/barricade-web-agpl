@@ -1,11 +1,18 @@
 'use strict';
 /* Multi-pawn hex engine; load after hexengine.js */
-const MORD=[2,1,3,0,4];
+const mOrder=L=>{const o=[],m=(L-1)>>1;o.push(m);for(let d=1;o.length<L;d++){if(m-d>=0)o.push(m-d);if(m+d<L)o.push(m+d);}return o;};
+const mMax=n=>{const L=HSIDE[0].length;return n===4?L-1:L;};
 function mNew(n,cnt,sj){
-  const base=hNew(n);
+  const base=hNew(n),used=new Set(),ord=mOrder(HSIDE[0].length);
   return {n,turn:0,sj:!!sj,edges:[],walls:[],p:HSIDES[n].map((k,i)=>{
-    const c=Math.max(1,Math.min(5,cnt[i]||1));
-    return {side:k,goal:(k+3)%6,w:base.p[i].w,tot:c,pw:MORD.slice(0,c).map(x=>({q:HSIDE[k][x][0],r:HSIDE[k][x][1]}))};
+    const c=Math.max(1,Math.min(mMax(n),cnt[i]||1)),pw=[];
+    for(const x of ord){
+      if(pw.length>=c)break;
+      const q=HSIDE[k][x][0],r=HSIDE[k][x][1],key=ck(q,r);
+      if(used.has(key))continue;
+      used.add(key);pw.push({q,r});
+    }
+    return {side:k,goal:(k+3)%6,w:base.p[i].w,tot:pw.length,pw};
   })};
 }
 function mClone(s){return {n:s.n,turn:s.turn,sj:s.sj,edges:s.edges.slice(),walls:s.walls.slice(),p:s.p.map(x=>({...x,pw:x.pw.map(y=>({...y}))}))};}
