@@ -1,4 +1,4 @@
-/* Polygon Barricade UI, multi-pawn (uses polyengine.js + polyengine2.js + polypenta.js) */
+/* Polygon Barricade UI, multi-pawn (uses polyengine.js + polyengine2.js + polypenta.js + polysquare.js) */
 const $=id=>document.getElementById(id);
 const cv=$('pboard'),ctx=cv.getContext('2d');
 const COLS=['#4aa3ff','#ff6b6b','#5fd38d','#ffcf4a','#c58bff','#ff9ad5'];
@@ -10,6 +10,7 @@ const isHuman=i=>i<humans;
 const nodeXY=(q,r)=>(G&&G.xy)?G.xy[q]:pxu(q,r);
 const px=(q,r)=>{const p=nodeXY(q,r);return [OX+SZ*p[0],OY+SZ*p[1]];};
 const tag=i=>'P'+(i+1)+' ('+NAMES[i]+(isHuman(i)?', human':', bot')+')';
+(function(){const o=$('pplayers').options[1];if(o&&o.value==='4')o.textContent='4 (square 正方形)';})();
 
 /* ---------- pawn settings (closure, avoids name clashes) ---------- */
 const PW=(function(){
@@ -99,12 +100,13 @@ function edgeSeg(e){
   const [a,b]=e.split('|').map(s=>s.split(',').map(Number));
   const A=px(a[0],a[1]),B=px(b[0],b[1]);
   const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2,dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);
-  const nx=-dy/L,ny=dx/L;
-  return [mx+nx*SZ/2,my+ny*SZ/2,mx-nx*SZ/2,my-ny*SZ/2];
+  const nx=-dy/L,ny=dx/L,h=SZ*((G&&G.wallK)||1)/2;
+  return [mx+nx*h,my+ny*h,mx-nx*h,my-ny*h];
 }
 function cellPath(x,y,s){
   ctx.beginPath();
   if(G&&G.round){ctx.arc(x,y,SZ*0.62,0,7);return;}
+  if(G&&G.square){const h=SZ*1.7320508*0.42;ctx.rect(x-h,y-h,2*h,2*h);return;}
   for(let k=0;k<6;k++){
     const a=Math.PI/180*(60*k-30);
     const X=x+s*Math.cos(a),Y=y+s*Math.sin(a);
@@ -117,6 +119,15 @@ function pos(e){
   return [(e.clientX-r.left)*k,(e.clientY-r.top)*k];
 }
 function locate(mx,my){
+  if(G.square){
+    const U=1.7320508,N=G.N,gx=(mx-OX)/(SZ*U),gy=(my-OY)/(SZ*U);
+    const rx=Math.round(gx),ry=Math.round(gy);
+    if(rx>=0&&ry>=0&&rx<N&&ry<N&&Math.abs(gx-rx)<0.42&&Math.abs(gy-ry)<0.42)return {t:'m',q:ry*N+rx,r:0};
+    if(gx<-0.5||gy<-0.5||gx>N-0.5||gy>N-0.5)return null;
+    const cx=Math.max(0,Math.min(N-2,Math.round(gx-0.5))),cy=Math.max(0,Math.min(N-2,Math.round(gy-0.5)));
+    const dx=gx-(cx+0.5),dy=gy-(cy+0.5);
+    return {t:'w',ti:(cy*(N-1)+cx)*2+(Math.abs(dy)<Math.abs(dx)?0:1),skip:2};
+  }
   let bc=null,bd=1e9;
   for(const [q,r] of G.cells){const [x,y]=px(q,r),d=Math.hypot(mx-x,my-y);if(d<bd){bd=d;bc=[q,r];}}
   if(bd<SZ*0.6)return {t:'m',q:bc[0],r:bc[1]};
@@ -181,7 +192,7 @@ function draw(){
     const ok=G.wallLegal(S,hover.ti,hover.skip);
     drawEdges(G.tri[hover.ti].edges.filter((e,i)=>i!==hover.skip),ok?'rgba(255,255,255,.75)':'rgba(255,60,60,.75)',Math.max(4,SZ/5));
   }
-  const R=SZ*0.47;
+  const R=SZ*(G.square?0.62:0.47);
   S.p.forEach((p,i)=>p.pw.forEach((q,k)=>{
     const [x,y]=pawnPx.get(q.id)||px(q.q,q.r),cur=i===S.turn&&!over,isSel=cur&&humanTurn&&k===gs;
     ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(x,y+R*0.65,R*0.85,R*0.33,0,0,7);ctx.fill();
