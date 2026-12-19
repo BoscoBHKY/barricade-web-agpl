@@ -3,13 +3,14 @@ const $=id=>document.getElementById(id);
 const cv=$('board'),ctx=cv.getContext('2d');
 const statusEl=$('status'),infoEl=$('info'),wpBox=$('wpbox'),wpBar=$('wpb'),wpTxt=$('wpt');
 const muteBtn=$('mute'),levelSel=$('level'),coachEl=$('coach'),hintBtn=$('hintbtn'),wpToggle=$('wptoggle');
+const localSize=N;   // this device's own board size; online games use the host's size
 let S=newState(),hover=null,over=false,busy=false,hintAct=null;
 let mode='ai',me=0;   // mode: 'ai' | 'net'. me: my player index (host=0, guest=1)
 
 /* Board is always drawn so that "me" is the blue pawn at the bottom. Guest view = 180 degree rotation. */
 const rot=()=>mode==='net'&&me===1;
-const vc=(x,y)=>rot()?[8-x,8-y]:[x,y];
-const vw=w=>rot()?{x:7-w.x,y:7-w.y,o:w.o}:w;   // involution: converts both ways
+const vc=(x,y)=>rot()?[N-1-x,N-1-y]:[x,y];
+const vw=w=>rot()?{x:N-2-w.x,y:N-2-w.y,o:w.o}:w;   // involution: converts both ways
 
 /* ---------- Workers: win probability + Expert AI + hints ---------- */
 let wpWorker=null,aiWorker=null,reqId=0,aiId=0,hintId=0,pendingAi=null,pendingHint=null;
@@ -54,7 +55,7 @@ function updateWinProb(){
   if(w!==-1){showProb(w===0?1:0,0);return;}
   const id=++reqId;
   wpTxt.textContent='Calculating...';
-  if(wpWorker)wpWorker.postMessage({id,s:S,sims:500});
+  if(wpWorker)wpWorker.postMessage({id,s:S,sims:500,n:N});
   else setTimeout(()=>{if(id===reqId)showProb(estimate(S,80),80);},30);
 }
 
@@ -122,7 +123,7 @@ musicVol.oninput=()=>{bgm.volume=+musicVol.value;};
 
 /* ---------- Coaching: hints and move review ---------- */
 function describe(a){
-  const col=a.x+1,row=9-a.y;
+  const col=a.x+1,row=N-a.y;
   return a.t==='m'?'move to column '+col+', row '+row:'place a '+(a.o==='h'?'horizontal':'vertical')+' wall';
 }
 function explain(a){
@@ -154,7 +155,7 @@ function requestHint(){
     coachEl.textContent=a?explain(a):'No suggestion available.';
     kick();
   };
-  if(aiWorker){pendingHint=done;aiWorker.postMessage({type:'hint',id,s:S,ms:800});}
+  if(aiWorker){pendingHint=done;aiWorker.postMessage({type:'hint',id,s:S,ms:800,n:N});}
   else setTimeout(()=>done(aiExpert(S,500)),30);
 }
 hintBtn.onclick=requestHint;
@@ -223,7 +224,7 @@ function draw(){
   const myTurn=!over&&!busy&&S.turn===me;
   const legal=myTurn?legalMoves(S,me):[];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-    ctx.fillStyle=y===0?'rgba(58,74,106,.92)':y===8?'rgba(106,58,58,.92)':'rgba(68,68,79,.88)';
+    ctx.fillStyle=y===0?'rgba(58,74,106,.92)':y===N-1?'rgba(106,58,58,.92)':'rgba(68,68,79,.88)';
     ctx.fillRect(M+x*PITCH,M+y*PITCH,CELL,CELL);
   }
   const pulse=0.35+0.15*Math.sin(now/200);
@@ -246,12 +247,13 @@ function draw(){
       ctx.strokeRect(M+vx*PITCH+2,M+vy*PITCH+2,CELL-4,CELL-4);ctx.restore();
     }else drawWall(vw(hintAct),'rgba(255,213,74,.9)',1);
   }
+  const R=CELL*0.36;
   S.p.forEach((p,i)=>{
     const[px,py]=pawnPx[i];
     ctx.fillStyle='rgba(0,0,0,.35)';
-    ctx.beginPath();ctx.ellipse(px,py+14,16,6,0,0,7);ctx.fill();
+    ctx.beginPath();ctx.ellipse(px,py+R*0.78,R*0.89,R*0.33,0,0,7);ctx.fill();
     ctx.fillStyle=i===me?'#4aa3ff':'#ff6b6b';
-    ctx.beginPath();ctx.arc(px,py,18,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(px,py,R,0,7);ctx.fill();
     ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.stroke();
   });
   if(winFx){
@@ -262,7 +264,7 @@ function draw(){
       ctx.globalAlpha=1-age/1500;
       ctx.strokeStyle=winFx.who===me?'#4aa3ff':'#ff6b6b';
       ctx.lineWidth=4;
-      ctx.beginPath();ctx.arc(px,py,18+age/1500*70,0,7);ctx.stroke();
+      ctx.beginPath();ctx.arc(px,py,R+age/1500*70,0,7);ctx.stroke();
       ctx.restore();
     }
   }
@@ -304,7 +306,7 @@ function aiTurn(){
   };
   if(lv===3&&aiWorker){
     pendingAi=commit;
-    aiWorker.postMessage({type:'ai',id,s:S,ms:800});
+    aiWorker.postMessage({type:'ai',id,s:S,ms:800,n:N});
   }else{
     setTimeout(()=>{
       if(id!==aiId)return;
@@ -366,7 +368,7 @@ function sendRaw(m){if(dc&&dc.readyState==='open')dc.send(JSON.stringify(m));}
 function sendNet(a){sendRaw({t:a.t,x:a.x,y:a.y,o:a.o});}
 function bindChannel(ch){
   dc=ch;
-  ch.onopen=()=>startNet();
+  ch.onopen=()=>{startNet();if(role==='host')sendRaw({t:'size',n:N});};
   ch.onclose=()=>{if(mode==='net')setNet('Opponent disconnected 對手已離線. Press "Back to AI" to play the computer.');};
   ch.onmessage=ev=>{try{onNetMsg(JSON.parse(ev.data));}catch(e){}};
 }
@@ -380,12 +382,17 @@ function startNet(){
 function leaveNet(){
   closeNet();
   mode='ai';me=0;role=null;
+  setBoardSize(localSize);
   levelSel.disabled=false;hintBtn.disabled=false;applyWp();
   localCode.value='';remoteCode.value='';
   setNet('');
   resetGame();
 }
 function onNetMsg(m){
+  if(m.t==='size'){
+    if(mode==='net'&&role==='guest'&&Number.isInteger(m.n)){setBoardSize(m.n);resetGame();}
+    return;
+  }
   if(m.t==='restart'){resetGame();return;}
   if(mode!=='net'||over||S.turn===me)return;
   const i=S.turn;
