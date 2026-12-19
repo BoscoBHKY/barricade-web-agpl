@@ -1,7 +1,8 @@
 /* Hex Barricade UI, multi-pawn (uses hexengine.js + hexengine2.js) */
 const $=id=>document.getElementById(id);
 const cv=$('hboard'),ctx=cv.getContext('2d');
-const SZ=32,CX=280,CY=260,SQ=Math.sqrt(3);
+const SQ=Math.sqrt(3);
+const SZ=Math.min(32,540/(SQ*(2*HR+1)),500/(3*HR+2)),CX=280,CY=260;
 const COLS=['#4aa3ff','#ff6b6b','#5fd38d','#ffcf4a'];
 const NAMES=['Blue 藍','Red 紅','Green 綠','Yellow 黃'];
 const px=(q,r)=>[CX+SZ*SQ*(q+r/2),CY+SZ*1.5*r];
@@ -142,6 +143,7 @@ function draw(){
   ctx.clearRect(0,0,cv.width,cv.height);
   const humanTurn=!over&&!busy&&isHuman(S.turn),gs=humanTurn?pwGetSel():-1;
   const legal=gs>=0?new Set(mMoves(S,S.turn,gs).map(c=>ck(c[0],c[1]))):new Set();
+  const WW=Math.max(3,SZ*0.19),R=SZ*0.47;
   for(const [q,r] of HCELLS){
     const [x,y]=px(q,r);
     hexPath(x,y,SZ-1);ctx.fillStyle='rgba(68,68,79,.9)';ctx.fill();
@@ -151,17 +153,17 @@ function draw(){
     if(legal.has(ck(q,r))){hexPath(x,y,SZ-1);ctx.fillStyle='rgba(120,255,160,.45)';ctx.fill();}
     hexPath(x,y,SZ-1);ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=1;ctx.stroke();
   }
-  for(const w of S.walls)drawEdges(HTRI[w.ti].edges.filter((e,i)=>i!==w.skip),'#e8b04a',6);
+  for(const w of S.walls)drawEdges(HTRI[w.ti].edges.filter((e,i)=>i!==w.skip),'#e8b04a',WW);
   if(hover&&hover.t==='w'&&humanTurn&&S.p[S.turn].w>0){
     const ok=mWallLegal(S,hover.ti,hover.skip);
-    drawEdges(HTRI[hover.ti].edges.filter((e,i)=>i!==hover.skip),ok?'rgba(255,255,255,.75)':'rgba(255,60,60,.75)',6);
+    drawEdges(HTRI[hover.ti].edges.filter((e,i)=>i!==hover.skip),ok?'rgba(255,255,255,.75)':'rgba(255,60,60,.75)',WW);
   }
   S.p.forEach((p,i)=>p.pw.forEach((q,k)=>{
     const [x,y]=px(q.q,q.r),cur=i===S.turn&&!over,isSel=cur&&k===gs&&humanTurn;
-    ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(x,y+10,13,5,0,0,7);ctx.fill();
-    ctx.fillStyle=COLS[i];ctx.beginPath();ctx.arc(x,y,15,0,7);ctx.fill();
+    ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(x,y+R*0.65,R*0.85,R*0.33,0,0,7);ctx.fill();
+    ctx.fillStyle=COLS[i];ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fill();
     ctx.strokeStyle=isSel?'#ffff66':(cur?'#fff':'rgba(255,255,255,.5)');ctx.lineWidth=isSel?5:(cur?3:2);ctx.stroke();
-    ctx.fillStyle='#111';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),x,y+1);
+    ctx.fillStyle='#111';ctx.font='bold '+Math.max(9,Math.round(SZ*0.4))+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),x,y+1);
   }));
   const w=mWinner(S);
   statusEl.textContent=w!==-1?('Player '+(w+1)+' ('+NAMES[w]+') wins! 勝利')
