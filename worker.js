@@ -1,6 +1,7 @@
 importScripts('engine.js');
 self.onmessage=function(e){
   const d=e.data;
+  if(d.n)setBoardSize(d.n);
   if(d.type==='ai'||d.type==='hint'){
     self.postMessage({type:d.type,id:d.id,a:aiExpert(d.s,d.ms)});
     return;

@@ -1,10 +1,25 @@
 'use strict';
-const N=9,CELL=50,GAP=10,PITCH=60,M=10;
-const GOAL=[0,8];
+let N=9,CELL=50,GAP=10,PITCH=60,GOAL=[0,8];
+const M=10;
 const DIRS=[[0,-1],[0,1],[-1,0],[1,0]];
 const inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
 
-function newState(){return {p:[{x:4,y:8,w:10},{x:4,y:0,w:10}],walls:[],turn:0};}
+/* board size: default 9; saved size (localStorage 'sqSize') is read on the page, workers receive it in every message */
+function setBoardSize(n){
+  n=Math.round(+n);
+  if(!(n>=5))n=5;
+  if(n>15)n=15;
+  N=n;
+  GOAL=[0,N-1];
+  PITCH=Math.floor(540/N);
+  CELL=Math.floor(PITCH*5/6);
+  GAP=PITCH-CELL;
+}
+(function(){
+  try{const v=parseInt(localStorage.getItem('sqSize'),10);if(v>=5&&v<=15)setBoardSize(v);}catch(e){}
+})();
+
+function newState(){return {p:[{x:N>>1,y:N-1,w:10},{x:N>>1,y:0,w:10}],walls:[],turn:0};}
 function clone(s){return {p:s.p.map(q=>({...q})),walls:s.walls.slice(),turn:s.turn};}
 
 function blocked(walls,x,y,dx,dy){
@@ -62,7 +77,7 @@ function legalMoves(s,i){
 }
 
 function wallLegal(s,w){
-  if(w.x<0||w.y<0||w.x>7||w.y>7)return false;
+  if(w.x<0||w.y<0||w.x>N-2||w.y>N-2)return false;
   for(const e of s.walls){
     if(e.x===w.x&&e.y===w.y)return false;
     if(e.o===w.o){
@@ -186,7 +201,7 @@ function bestStep(s,i){
 }
 function playout(s0){
   let s=s0;
-  for(let t=0;t<90;t++){
+  for(let t=0;t<N*10;t++){
     const w=winner(s);
     if(w!==-1)return w;
     const i=s.turn;
