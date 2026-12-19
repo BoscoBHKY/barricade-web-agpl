@@ -1,6 +1,6 @@
 'use strict';
 /* Hex Barricade engine: hexagonal board (radius HR), 2-4 players, edge walls. */
-const HR=4;
+const HR=(function(){try{const v=parseInt(localStorage.getItem('hexRadius'),10);if(v>=3&&v<=8)return v;}catch(e){}return 4;})();
 const HDIR=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 const hon=(q,r)=>Math.abs(q)<=HR&&Math.abs(r)<=HR&&Math.abs(q+r)<=HR;
 const ck=(q,r)=>q+','+r;
@@ -30,7 +30,7 @@ const HEDGETRI=new Map();
 HTRI.forEach((t,ti)=>t.edges.forEach((e,idx)=>{if(!HEDGETRI.has(e))HEDGETRI.set(e,[]);HEDGETRI.get(e).push([ti,idx]);}));
 
 function hNew(n){
-  return {n,turn:0,edges:[],walls:[],p:HSIDES[n].map(k=>{const c=HSIDE[k][2];return {q:c[0],r:c[1],w:HWALLS[n],side:k,goal:(k+3)%6};})};
+  return {n,turn:0,edges:[],walls:[],p:HSIDES[n].map(k=>{const c=HSIDE[k][HR>>1];return {q:c[0],r:c[1],w:HWALLS[n],side:k,goal:(k+3)%6};})};
 }
 function hClone(s){return {n:s.n,turn:s.turn,edges:s.edges.slice(),walls:s.walls.slice(),p:s.p.map(x=>({...x}))};}
 function hset(s){if(!s._set)s._set=new Set(s.edges);return s._set;}
