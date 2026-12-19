@@ -1,0 +1,80 @@
+/* Bot vs Bot simulation. Loaded by walls-load.js on all three pages; starts on window load.
+   Square: this driver plays both seats. Hex/poly: the built-in bot logic plays the bot seats, this driver plays the human seat(s). */
+(function(){
+  var K=(typeof kind!=='undefined')?kind:'';
+  if(K!=='sq'&&K!=='hex'&&K!=='poly')return;
+  function init(){
+    var anchorId=K==='sq'?'hintbtn':(K==='hex'?'hnew':'pnew');
+    var a=document.getElementById(anchorId);
+    if(!a||typeof kick!=='function'||typeof draw!=='function')return;
+    var btn=document.createElement('button');
+    btn.id='simbtn';
+    btn.title='Let the bots play each other 讓電腦互相對戰';
+    var spd=document.createElement('select');
+    spd.id='simspeed';
+    spd.title='Speed 速度';
+    [['700','慢 Slow'],['300','中 Medium'],['60','快 Fast']].forEach(function(o){
+      var op=document.createElement('option');op.value=o[0];op.textContent=o[1];
+      if(o[0]==='300')op.selected=true;
+      spd.appendChild(op);
+    });
+    var after=document.getElementById('undobtn')||a;
+    after.parentNode.insertBefore(btn,after.nextSibling);
+    btn.parentNode.insertBefore(spd,btn.nextSibling);
+    var sim=false,timer=0;
+    function label(){btn.textContent=sim?'停止模擬 Stop':'電腦對戰 Bot vs Bot';}
+    function can(){return K!=='sq'||mode==='ai';}
+    function stop(){
+      sim=false;clearTimeout(timer);
+      if(K==='sq')busy=false;
+      label();kick();
+    }
+    function sched(){clearTimeout(timer);timer=setTimeout(step,+spd.value);}
+    function step(){
+      if(!sim)return;
+      if(over||!can()){stop();return;}
+      if(K==='sq'){
+        var lv=+levelSel.value,a2=(lv===3)?aiExpert(S,300):aiChoose(S,lv);
+        if(!a2){stop();return;}
+        doAction(a2);
+      }else if(!busy&&isHuman(S.turn)){
+        if(K==='hex'){
+          var b=mAI(S,aiLevel);
+          if(b){S=mApply(S,b);sfx(b.t==='w'?'wall':'move');}
+          else{S=mClone(S);S.turn=(S.turn+1)%S.n;}
+          afterMove(0);
+        }else{
+          var c=G.ai(S,aiLevel);
+          if(c)commit(c);
+          else{S=G.clone(S);S.turn=G.next(S,S.turn);}
+          afterMove(0);
+        }
+      }
+      if(sim)sched();
+    }
+    function start(){
+      if(!can())return;
+      sim=true;label();
+      if(K==='sq'){resetGame();busy=true;}
+      else document.getElementById(K==='hex'?'hnew':'pnew').click();
+      kick();sched();
+    }
+    btn.onclick=function(){if(sim)stop();else start();};
+    document.addEventListener('click',function(e){
+      if(sim&&e.target===cv)e.stopImmediatePropagation();
+    },true);
+    var baseDraw=draw;
+    draw=function(){
+      baseDraw.apply(this,arguments);
+      btn.disabled=!can()&&!sim;
+      if(sim){
+        if(K==='sq'&&!over)statusEl.textContent='Bot vs Bot 電腦對戰 — '+(S.turn===0?'Blue 藍':'Red 紅')+' 思考中';
+        else statusEl.textContent+=' · 電腦對戰 Bot vs Bot';
+      }
+    };
+    label();
+    kick();
+  }
+  if(document.readyState==='complete')init();
+  else window.addEventListener('load',init);
+})();
